@@ -216,3 +216,13 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+
+# Mis cosas
+_docs/
+.txt
+z.txt
+z1.py
+z2.py
+z3.py
+
