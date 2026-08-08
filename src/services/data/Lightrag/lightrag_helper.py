@@ -62,6 +62,33 @@ async def insert_chunk_to_lightrag(
     return doc_id, track_id
 
 
+async def insert_chunks_to_lightrag(
+    lightrag: LightRAG,
+    contents: list[str],
+    chunk_ids: list[str],
+    *,
+    file_path: str = "/",
+) -> tuple[list[str], str]:
+    """Inserta VARIOS chunks en un solo `ainsert` (por lotes) y devuelve
+    (doc_ids, track_id).
+
+    Pasar la lista completa en una llamada deja que LightRAG procese los chunks
+    en paralelo internamente (según `max_parallel_insert` y `llm_model_max_async`),
+    aprovechando el batching continuo del servidor vLLM. Lanzar `ainsert` en
+    paralelo desde fuera, en cambio, chocaría con el lock "pipeline busy".
+
+    - `doc_ids` es determinista (`chunk-{chunk_id}`) y único por chunk.
+    - `track_id` es uno solo para todo el lote (LightRAG devuelve uno por llamada).
+    """
+    doc_ids = [f"chunk-{cid}" for cid in chunk_ids]
+    track_id = await lightrag.ainsert(
+        contents,
+        ids=doc_ids,
+        file_paths=[file_path] * len(contents),
+    )
+    return doc_ids, track_id
+
+
 async def find_lightrag_id_by_track_id(
     Asession: AsyncSession,
     track_id: str,

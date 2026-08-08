@@ -24,7 +24,6 @@ from sqlalchemy import (
     Column,
     DateTime,
     Enum,
-    Float,
     ForeignKey,
     Integer,
     String,
@@ -33,7 +32,7 @@ from sqlalchemy import (
     func,
     text,
 )
-from sqlalchemy.dialects.postgresql import JSONB, UUID
+from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import DeclarativeBase, relationship
 
 
@@ -251,12 +250,10 @@ class ProcessedDocument(CareNovaBase):
     # )
     # chunks_count = Column(Integer)   # total de chunks esperados
 
-    # Puentes hacia LightRAG (ver lightrag_doc_status / lightrag_doc_full).
-    # lightrag_workspace debe coincidir con collection.slug del documento;
-    # se copia aquí (denormalizado) para consultar sin joins.
+    # Workspace de LightRAG (== slug de la colección). Se guarda a nivel de
+    # documento para saber en qué grafo/namespace viven sus chunks. La referencia
+    # concreta a LightRAG (chunk_id / track_id) vive en DocumentChunk.
     lightrag_workspace = Column(String(255), index=True)
-    lightrag_track_id = Column(String(255), index=True)   # doc_status.track_id
-    lightrag_full_doc_id = Column(String(256), index=True)  # doc_full.id
 
     error_msg = Column(Text)
 

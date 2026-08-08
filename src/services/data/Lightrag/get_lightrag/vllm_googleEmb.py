@@ -85,6 +85,9 @@ async def get_rag(workspace: str) -> LightRAG:
             # No re-chunkear: nuestros chunks (langchain) ya vienen dimensionados.
             chunk_token_size=conf.LIGHTRAG_CHUNK_TOKEN_SIZE,
             chunk_overlap_token_size=conf.LIGHTRAG_CHUNK_OVERLAP_TOKEN_SIZE,
+            # Concurrencia alineada con --max-num-seqs 4 del server vLLM.
+            llm_model_max_async=conf.LIGHTRAG_LLM_MAX_ASYNC,
+            max_parallel_insert=conf.LIGHTRAG_MAX_PARALLEL_INSERT,
             kv_storage="PGKVStorage",
             doc_status_storage="PGDocStatusStorage",
             vector_storage="PGVectorStorage",
