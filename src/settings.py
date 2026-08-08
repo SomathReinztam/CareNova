@@ -46,6 +46,7 @@ CARENOVA_DB_CONN_STR = URL.create(
     username=DB_USER,
     password=DB_PASS,
     host=DB_HOST,
+    port=DB_PORT,
     database=DB_NAME
 )
 
