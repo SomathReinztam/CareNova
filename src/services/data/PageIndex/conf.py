@@ -34,6 +34,12 @@ VLLM_BASE_URL = f"http://{settings.AI_TEAM_SERVER_HOST}:{settings.VLLM_PORT}/v1"
 SUMMARY_TEMPERATURE = float(os.getenv("PAGEINDEX_SUMMARY_TEMPERATURE", "0.2"))
 SUMMARY_MAX_TOKENS = int(os.getenv("PAGEINDEX_SUMMARY_MAX_TOKENS", "1024"))
 
+# Cuántos nodos se resumen en paralelo (asyncio.gather + Semaphore). Cada tarea
+# usa su propia sesión de DB, así que subir esto acelera cuando el cuello de
+# botella es la latencia del LLM. Ojo con los rate limits del proveedor
+# (Gemini/Groq) y con la carga del vLLM del equipo.
+SUMMARY_CONCURRENCY = int(os.getenv("PAGEINDEX_SUMMARY_CONCURRENCY", "5"))
+
 # Nodos con menos de este umbral (aprox. en tokens) NO llaman al LLM: su propio
 # texto se usa como "resumen" (0 tokens gastados). ~4 chars/token como en el
 # resto de CareNova.
