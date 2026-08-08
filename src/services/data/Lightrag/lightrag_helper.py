@@ -66,8 +66,7 @@ async def insert_chunks_to_lightrag(
     lightrag: LightRAG,
     contents: list[str],
     chunk_ids: list[str],
-    *,
-    file_path: str = "/",
+    file_paths: list[str],
 ) -> tuple[list[str], str]:
     """Inserta VARIOS chunks en un solo `ainsert` (por lotes) y devuelve
     (doc_ids, track_id).
@@ -78,13 +77,18 @@ async def insert_chunks_to_lightrag(
     paralelo desde fuera, en cambio, chocaría con el lock "pipeline busy".
 
     - `doc_ids` es determinista (`chunk-{chunk_id}`) y único por chunk.
+    - `file_paths` DEBE ser único por chunk: LightRAG deduplica por basename del
+      file_path ("same basename → duplicate"), así que repetir el mismo file_path
+      haría que solo el primer chunk se procese y el resto queden como `dup-…`.
     - `track_id` es uno solo para todo el lote (LightRAG devuelve uno por llamada).
     """
+    if len(file_paths) != len(contents):
+        raise ValueError("file_paths debe tener un elemento por chunk (único).")
     doc_ids = [f"chunk-{cid}" for cid in chunk_ids]
     track_id = await lightrag.ainsert(
         contents,
         ids=doc_ids,
-        file_paths=[file_path] * len(contents),
+        file_paths=file_paths,
     )
     return doc_ids, track_id
 

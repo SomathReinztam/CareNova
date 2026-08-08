@@ -36,6 +36,10 @@ _rags: dict[str, LightRAG] = {}
 llm_tracker = TokenTracker()
 embed_tracker = TokenTracker()
 
+# Nombres de modelo para la contabilidad de indexación (backend vLLM).
+LLM_MODEL_NAME = conf.LLM_MODEL
+EMBED_MODEL_NAME = conf.EMBED_MODEL
+
 # La API de embeddings de Gemini no reporta usage de forma fiable, así que los
 # tokens de embedding se cuentan localmente (aproximados) con tiktoken.
 _embed_tokenizer = TiktokenTokenizer()

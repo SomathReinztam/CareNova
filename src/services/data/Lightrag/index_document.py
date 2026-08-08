@@ -31,8 +31,15 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.db import carenova_models as cm
 from src.db.session import AsyncSessionLocal
 from src.logging_config import get_logger
-from .get_lightrag.vllm_googleEmb import get_rag, llm_tracker
+from .get_lightrag.vllm_googleEmb import (
+    EMBED_MODEL_NAME,
+    LLM_MODEL_NAME,
+    embed_tracker,
+    get_rag,
+    llm_tracker,
+)
 from .lightrag_helper import insert_chunks_to_lightrag
+from .reconcile_index_status import apply_status_from_lightrag
 
 logger = get_logger(module_name="lightrag_index", DIR="Indexacion")
 
@@ -72,21 +79,46 @@ async def index_processed_document(
     if not chunks:
         return 0, 0
 
-    tokens_before = llm_tracker.get_usage()["total_tokens"]
+    # Snapshot de los trackers antes del lote. El bucle procesa un documento a la
+    # vez, así que el delta antes/después es el consumo exacto de ESTE documento.
+    llm_before = llm_tracker.get_usage()
+    embed_before = embed_tracker.get_usage()
+
     contents = [c.content for c in chunks]
     chunk_ids = [str(c.id) for c in chunks]
+    # file_path ÚNICO por chunk: LightRAG deduplica por basename del file_path,
+    # así que repetir el mismo path colapsaría todos los chunks del documento a
+    # uno solo (el resto quedarían como `dup-…`). El sufijo #cN los distingue.
+    file_paths = [f"{file_path}#c{c.chunk_order_index}" for c in chunks]
 
     try:
-        doc_ids, track_id = await insert_chunks_to_lightrag(
-            rag, contents, chunk_ids, file_path=file_path
+        await insert_chunks_to_lightrag(rag, contents, chunk_ids, file_paths)
+        # No marcar 'indexed' a ciegas: reflejar lo que LightRAG realmente procesó
+        # (processed/failed/duplicado) leyendo lightrag_doc_status por chunk-{id}.
+        counts = await apply_status_from_lightrag(session, chunks, workspace)
+        for chunk in chunks:
+            if chunk.index_status == cm.IndexStatus.indexed:
+                chunk.error_msg = None
+
+        # Contabilidad de tokens a nivel de documento (delta del lote). Acumula por
+        # si se indexa en varias pasadas. Sirve igual para vLLM o Gemini.
+        llm_after = llm_tracker.get_usage()
+        embed_after = embed_tracker.get_usage()
+        processed_document.index_model = LLM_MODEL_NAME
+        processed_document.index_embed_model = EMBED_MODEL_NAME
+        processed_document.index_input_tokens = (processed_document.index_input_tokens or 0) + (
+            llm_after["prompt_tokens"] - llm_before["prompt_tokens"]
         )
-        for chunk, doc_id in zip(chunks, doc_ids):
-            chunk.lightrag_chunk_id = doc_id
-            chunk.lightrag_track_id = track_id
-            chunk.index_status = cm.IndexStatus.indexed
-            chunk.error_msg = None
+        processed_document.index_output_tokens = (processed_document.index_output_tokens or 0) + (
+            llm_after["completion_tokens"] - llm_before["completion_tokens"]
+        )
+        processed_document.index_embed_tokens = (processed_document.index_embed_tokens or 0) + (
+            embed_after["total_tokens"] - embed_before["total_tokens"]
+        )
+
         await session.commit()
-        ok, fail = len(chunks), 0
+        ok = counts.get(cm.IndexStatus.indexed.value, 0)
+        fail = len(chunks) - ok
     except Exception as e:
         await session.rollback()
         for chunk in chunks:
@@ -96,7 +128,7 @@ async def index_processed_document(
         ok, fail = 0, len(chunks)
         logger.error(f"[{workspace}] falló lote de {len(chunks)} chunk(s): {e}")
 
-    spent = llm_tracker.get_usage()["total_tokens"] - tokens_before
+    spent = llm_tracker.get_usage()["total_tokens"] - llm_before["total_tokens"]
     logger.info(
         f"[{workspace}] doc {processed_document.id}: "
         f"{ok} chunk(s) indexado(s), {fail} con error, ~{spent} tokens LLM."

@@ -255,6 +255,15 @@ class ProcessedDocument(CareNovaBase):
     # concreta a LightRAG (chunk_id / track_id) vive en DocumentChunk.
     lightrag_workspace = Column(String(255), index=True)
 
+    # Contabilidad de la indexación en LightRAG (total del documento; sirve tanto
+    # para vLLM como para Gemini). Se mide como delta del TokenTracker antes/después
+    # del ainsert por lote, así que es exacto a nivel de documento.
+    index_model = Column(String(128))          # LLM del grafo (gemma-4-26b / gemini-...)
+    index_input_tokens = Column(Integer)       # tokens de entrada (prompt) del LLM
+    index_output_tokens = Column(Integer)      # tokens de salida (completion) del LLM
+    index_embed_model = Column(String(128))    # modelo de embeddings
+    index_embed_tokens = Column(Integer)       # tokens de embeddings (aprox, tiktoken)
+
     error_msg = Column(Text)
 
     created_at = Column(DateTime(timezone=True), server_default=func.now())
