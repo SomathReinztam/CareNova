@@ -1,0 +1,56 @@
+# Variables de entorno
+python-dotenv
+
+# Base de datos
+#SQLAlchemy
+sqlalchemy[asyncio]
+psycopg2-binary
+asyncpg
+# psycopg3: driver que usa CARENOVA_DB_CONN_STR (postgresql+psycopg_async)
+psycopg[binary]
+pgvector
+
+# Agentes
+langgraph
+
+# Clientes llm
+langchain-groq
+langchain-google-genai
+langchain-openai
+
+
+# Apis
+uvicorn
+fastapi
+
+# Mineru
+mineru-vl-utils
+pillow
+pymupdf
+openai
+
+# PdfInspector
+pdf-inspector
+
+
+# rag y graphrag (Lightrag)
+lightrag-hku
+rank-bm25
+langchain-text-splitters
+neo4j
+
+# Almacenamiento de objetos (PDFs / markdown)
+minio
+
+# Lectura de .xlsx con pandas
+openpyxl
+
+# PageIndex (árbol semántico del documento). El paquete está vendorizado en
+# src/vendor/pageindex; estas son SUS dependencias (pymupdf/openai/python-dotenv
+# ya están arriba).
+litellm
+PyPDF2
+pypdfium2
+pyyaml
+regex
+sortedcontainers
