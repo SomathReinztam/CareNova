@@ -163,8 +163,42 @@ async def download_to_path(
     dest_path = Path(dest_path)
     dest_path.parent.mkdir(parents=True, exist_ok=True)
     client = _get_client()
-    await asyncio.to_thread(client.fget_object, bucket, object_key, str(dest_path))
-    return dest_path
+
+    # Reintenta ante fallos transitorios de red (p. ej. "write operation timed out").
+    last_err: Exception | None = None
+    for attempt in range(1, 4):
+        try:
+            await asyncio.to_thread(client.fget_object, bucket, object_key, str(dest_path))
+            return dest_path
+        except Exception as e:  # noqa: BLE001 - transitorio; reintentamos
+            last_err = e
+            logger.warning(f"descarga intento {attempt}/3 falló para '{object_key}': {e}")
+            await asyncio.sleep(attempt)  # backoff simple: 1s, 2s
+    raise last_err
+
+
+async def download_text(
+    object_key: str,
+    *,
+    bucket: str | None = None,
+    encoding: str = "utf-8",
+) -> str:
+    """Descarga un objeto de texto de MinIO y lo devuelve como str (sin disco).
+
+    Lo usa el chunker para leer el .md ya procesado a partir de su object_key.
+    """
+    bucket = bucket or conf.MINIO_BUCKET
+    client = _get_client()
+
+    def _get() -> str:
+        resp = client.get_object(bucket, object_key)
+        try:
+            return resp.read().decode(encoding)
+        finally:
+            resp.close()
+            resp.release_conn()
+
+    return await asyncio.to_thread(_get)
 
 
 async def store_markdown(
