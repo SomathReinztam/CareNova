@@ -1,0 +1,87 @@
+services:
+  postgres-db:
+    image: postgres:16
+   # image: pgvector/pgvector:pg16
+    container_name: care-nova-db
+    environment:
+      POSTGRES_USER: ${DB_USER}
+      POSTGRES_PASSWORD: ${DB_PASS} 
+      POSTGRES_DB: ${DB_NAME}
+    ports:
+      - "${DB_PORT}:5432"
+      #- "5434:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER} -d ${DB_NAME}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+
+
+  neo4j:
+    image: neo4j:5.26.20  # docker pull neo4j:5.26.19-ubi9
+    container_name: core-nova-graph-db
+    ports:
+      - "${NEO4J_BROWSER_PORT}:7474" # Neo4j Browser web interface
+      - "${NEO4J_PORT}:7687" # Bolt protocol for client applications
+    environment:
+      # Configure authentication (username/password: neo4j/your_password)
+      - NEO4J_AUTH=${NEO4J_USER}/${NEO4J_PASS}
+      # Accept the license agreement
+      - NEO4J_ACCEPT_LICENSE_AGREEMENT=yes
+
+      - NEO4J_PLUGINS=["apoc"]
+
+      # Asegurar que se permitan los procedimientos
+      - NEO4J_dbms_security_procedures_unrestricted=apoc.*
+      - NEO4J_dbms_security_procedures_allowlist=apoc.*
+      
+      # Opcional pero recomendado para evitar problemas de escritura
+      - NEO4J_apoc_export_file_enabled=true
+      - NEO4J_apoc_import_file_enabled=true
+
+    
+      #- NEO4J_PLUGINS='["graph-data-science"]'
+      # Optional: uncomment to enable APOC procedures if needed
+      # - NEO4J_dbms_security_procedures_unrestricted=apoc.*
+    # healthcheck:
+    #   test: ["CMD-SHELL", "wget --no-verbose --tries=1 --spider localhost:7474 || exit 1"]
+    #   interval: 10s
+    #   timeout: 5s
+    #   retries: 3
+    volumes:
+      - neo4j_data:/data      # datos del grafo (persistencia)
+      - neo4j_logs:/logs      # logs
+      - neo4j_import:/var/lib/neo4j/import  # archivos para importar
+
+    restart: unless-stopped
+
+
+
+  minio:
+    image: minio/minio
+    container_name: minio
+    ports:
+      - "${MINIO_ACCESS_PORT}:9000"
+      - "${MINIO_PANEL_PORT}:9001"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
+    volumes:
+      - minio_data:/data
+    # La imagen de MinIO necesita este command para arrancar el servidor.
+    command: server /data --console-address ":9001"
+    restart: unless-stopped
+
+
+# Volúmenes con nombre: Docker los administra en su propio directorio
+# (p. ej. /var/lib/docker/volumes/<proyecto>_<nombre>/_data), no en el repo.
+volumes:
+  postgres_data:
+  neo4j_data:
+  neo4j_logs:
+  neo4j_import:
+  minio_data:
