@@ -76,6 +76,41 @@ services:
     command: server /data --console-address ":9001"
     restart: unless-stopped
 
+  # --------------------------------------------------------------------------
+  # MCP de DuckDuckGo (búsqueda web). Imagen publicada en Docker Hub (se pullea).
+  # En dev SÍ se publica al host para poder correr los scripts desde el venv
+  # (p. ej. python -m src.services.v3.Luzdary.duck_mcp_tools) apuntando a
+  # DUCKDUCKGO_MCP_URL=http://localhost:8001/mcp del .env.
+  # --------------------------------------------------------------------------
+  duckduckgo-mcp:
+    image: ${DOCKERHUB_USER}/duckduckgo-mcp-server:${DDG_TAG:-latest}
+    container_name: chatsuntalk-duckduckgo-mcp
+    ports:
+      - "${DDG_HOST_PORT}:8013"
+    command:
+      - python
+      - -m
+      - duckduckgo_mcp_server.server
+      - --transport
+      - streamable-http
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8013"
+    init: true
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
 
 # Volúmenes con nombre: Docker los administra en su propio directorio
 # (p. ej. /var/lib/docker/volumes/<proyecto>_<nombre>/_data), no en el repo.
