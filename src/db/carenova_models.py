@@ -29,6 +29,8 @@ from sqlalchemy import (
     String,
     Text,
     UniqueConstraint,
+    JSON,
+    Float,
     func,
     text,
 )
@@ -427,6 +429,89 @@ class DocumentTreeNode(CareNovaBase):
             name="uq_tree_node_per_doc",
         ),
     )
+
+
+
+
+
+
+# ==============================
+
+
+
+class UserType(enum.Enum):
+    USER = "user"  # Los usuarios humanos de CareNova
+    MAINAGENT = "main_agent" # agente principal que puede invocar sub agentes, los mensajes de este agente principal con los subagentes tambien se guardaran en messages
+
+
+class CareNovaUsers(CareNovaBase):
+    __tablename__ = "carenova_users"
+
+    id = Column(Integer, primary_key=True)
+    email = Column(String(255))
+    user_name = Column(String(255))
+    user_type = Column(Enum(UserType))
+    create_at = Column(DateTime, server_default=func.now())
+
+
+
+
+
+
+class CareNovaChats(CareNovaBase):
+    __tablename__ = "carenova_chats"
+
+    id = Column(Integer, primary_key=True)
+    user_id = Column(Integer, ForeignKey("carenova_users.id"))
+    create_at = Column(DateTime, server_default=func.now())
+
+
+
+
+
+
+
+class MessageRole(enum.Enum):
+    SYSTEM = "System"
+    HUMAN = "Human"
+    AI = "Ai"
+    TOOL = "Tool"
+
+class CareNovaMessages(CareNovaBase):
+    __tablename__ = "carenova_messages"
+
+    id = Column(Integer, primary_key=True)
+    user_id = Column(Integer, ForeignKey("carenova_users.id"))
+    chat_id = Column(Integer, ForeignKey("carenova_chats.id"))
+    role = Column(Enum(MessageRole), nullable=False)
+    message = Column(JSON)
+    model_name = Column(String(255), nullable=True)
+    create_at = Column(DateTime, server_default=func.now())
+
+
+
+
+
+class CareNovaStates(CareNovaBase):
+    __tablename__ = "carenova_states"
+
+    id = Column(Integer, primary_key=True)
+    user_id = Column(Integer, ForeignKey("carenova_users.id"))
+    chat_id = Column(Integer, ForeignKey("carenova_chats.id"))
+    skills = Column(JSON, nullable=True)
+
+
+
+
+class CareNovaChatModel(CareNovaBase):
+    __tablename__ = "carenova_chatmodel"
+
+    id = Column(Integer, primary_key=True)
+    chat_id = Column(Integer, ForeignKey("carenova_chats.id"))
+    model_name = Column(String(255))
+    model_pricing = Column(Float)
+    create_at = Column(DateTime, server_default=func.now())
+
 
 
 
