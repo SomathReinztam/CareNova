@@ -45,3 +45,14 @@ SUMMARY_CONCURRENCY = int(os.getenv("PAGEINDEX_SUMMARY_CONCURRENCY", "5"))
 # resto de CareNova.
 SUMMARY_TOKEN_THRESHOLD = int(os.getenv("PAGEINDEX_SUMMARY_TOKEN_THRESHOLD", "200"))
 CHARS_PER_TOKEN = 4
+
+# --- Rollup: resumen de DOCUMENTO y de COLECCIÓN -----------------------------
+# El rollup arma un "cuerpo" con los resúmenes hijos (secciones -> documento,
+# documentos -> colección) y pide al LLM un resumen global. Son menos llamadas y
+# más grandes que las de nodo, así que la concurrencia por defecto es más baja.
+ROLLUP_CONCURRENCY = int(os.getenv("PAGEINDEX_ROLLUP_CONCURRENCY", "3"))
+
+# Guard de contexto: si el cuerpo ensamblado (todos los resúmenes hijos) supera
+# este tamaño en caracteres, se trunca antes de mandarlo al LLM y se registra en
+# el log. Evita reventar el contexto en documentos/colecciones muy grandes.
+ROLLUP_MAX_BODY_CHARS = int(os.getenv("PAGEINDEX_ROLLUP_MAX_BODY_CHARS", "48000"))

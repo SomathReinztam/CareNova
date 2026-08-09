@@ -22,6 +22,28 @@ SUMMARY_PROMPT = (
     "Sección:\n{text}"
 )
 
+# Prompt de rollup a nivel DOCUMENTO: recibe el esquema del documento (títulos de
+# sección + su resumen) y produce un resumen global del documento completo.
+DOC_ROLLUP_PROMPT = (
+    "Eres un asistente que resume documentos médicos. A continuación tienes el "
+    "esquema (tabla de contenidos) de un documento con el resumen de cada "
+    "sección. Redacta un resumen global conciso (4-8 frases) del documento "
+    "completo, en el mismo idioma, que capture de qué trata y sus puntos clave. "
+    "Devuelve solo el resumen, sin texto adicional.\n\n"
+    "Documento: {title}\n\nSecciones:\n{body}"
+)
+
+# Prompt de rollup a nivel COLECCIÓN: recibe los documentos de la colección (nombre
+# + su resumen) y produce un resumen del conjunto (un padecimiento/tema).
+COLLECTION_ROLLUP_PROMPT = (
+    "Eres un asistente que resume colecciones de documentos médicos sobre un "
+    "mismo padecimiento o tema. A continuación tienes los documentos de la "
+    "colección con el resumen de cada uno. Redacta un resumen conciso (4-8 "
+    "frases) de la colección: qué tema cubre y qué aportan sus documentos en "
+    "conjunto, en el mismo idioma. Devuelve solo el resumen, sin texto "
+    "adicional.\n\nColección: {name}\n\nDocumentos:\n{body}"
+)
+
 
 def _split_model(model: str) -> tuple[str, str]:
     """('gemini/gemini-2.5-flash') -> ('gemini', 'gemini-2.5-flash').
@@ -91,9 +113,18 @@ def _extract_usage(message) -> tuple[int | None, int | None]:
     return tu.get("prompt_tokens"), tu.get("completion_tokens")
 
 
-async def summarize(llm, content: str) -> tuple[str, int | None, int | None]:
-    """Genera el resumen de `content`. Devuelve (texto, input_tokens, output_tokens)."""
-    message = await llm.ainvoke(SUMMARY_PROMPT.format(text=content))
+async def summarize_prompt(llm, prompt: str) -> tuple[str, int | None, int | None]:
+    """Invoca el LLM con un prompt YA formado. Devuelve (texto, in_tok, out_tok).
+
+    Base común de todos los resúmenes (nodo, documento, colección): cada quien
+    formatea su propia plantilla y delega aquí la llamada + conteo de tokens.
+    """
+    message = await llm.ainvoke(prompt)
     text = (message.content or "").strip()
     in_tok, out_tok = _extract_usage(message)
     return text, in_tok, out_tok
+
+
+async def summarize(llm, content: str) -> tuple[str, int | None, int | None]:
+    """Genera el resumen de una sección (`content`). (texto, input_tokens, output_tokens)."""
+    return await summarize_prompt(llm, SUMMARY_PROMPT.format(text=content))
