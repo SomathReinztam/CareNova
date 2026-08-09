@@ -52,3 +52,10 @@ CARENOVA_DB_CONN_STR = URL.create(
 
 
 DDG_HOST_PORT = os.getenv("DDG_HOST_PORT")
+
+
+# URLs de los subagentes (el agente main les habla por HTTP como si fuera humano).
+# En dev cada uno corre en su puerto local; sobreescribibles por entorno en prod.
+SUBAGENT_GRAFO_URL = os.getenv("SUBAGENT_GRAFO_URL", "http://localhost:8001")
+SUBAGENT_DOCS_URL = os.getenv("SUBAGENT_DOCS_URL", "http://localhost:8002")
+SUBAGENT_WEB_URL = os.getenv("SUBAGENT_WEB_URL", "http://localhost:8003")

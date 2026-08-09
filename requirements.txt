@@ -26,6 +26,8 @@ langchain-mcp-adapters
 # Apis
 uvicorn
 fastapi
+# Cliente HTTP del agente main hacia los subagentes (8001/8002/8003)
+httpx
 
 # Mineru
 mineru-vl-utils
