@@ -50,3 +50,5 @@ CARENOVA_DB_CONN_STR = URL.create(
     database=DB_NAME
 )
 
+
+DDG_HOST_PORT = os.getenv("DDG_HOST_PORT")
