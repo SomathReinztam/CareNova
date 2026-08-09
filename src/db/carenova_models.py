@@ -117,7 +117,17 @@ class Collection(CareNovaBase):
     slug = Column(String(255), nullable=False, unique=True, index=True)
     # Nombre legible para mostrar en el frontend: 'Colorectal Cancer'.
     name = Column(String(255), nullable=False)
+    # `description` la escribe el USUARIO; `summary` lo genera el LLM haciendo
+    # rollup de los resúmenes de los documentos de la colección (son cosas
+    # distintas). Mismo patrón que DocumentTreeNode/ProcessedDocument.summary:
+    #   summary IS NULL           -> pendiente o falló (ver summary_error)
+    #   summary_error IS NOT NULL -> último intento falló, con el motivo
     description = Column(Text)
+    summary = Column(Text)
+    summary_model = Column(String(128))              # qué modelo lo generó
+    summary_input_tokens = Column(Integer)           # tokens de entrada gastados
+    summary_output_tokens = Column(Integer)          # tokens de salida gastados
+    summary_error = Column(Text)                     # motivo de la última falla
 
     created_at = Column(DateTime(timezone=True), server_default=func.now())
     updated_at = Column(
@@ -236,11 +246,16 @@ class ProcessedDocument(CareNovaBase):
     md_minio_bucket = Column(String(255), nullable=False)
     md_minio_object_key = Column(String(1024), nullable=False)
 
-    # Resumen generado por el LLM + contabilidad de tokens (para costos/métricas).
-    # summary = Column(Text)
-    # summary_model = Column(String(128))              # qué modelo lo generó
-    # summary_input_tokens = Column(Integer)
-    # summary_output_tokens = Column(Integer)
+    # Resumen del documento (rollup de los resúmenes de sus DocumentTreeNode).
+    # Lo genera un script aparte (PageIndex/summarize_documents.py), NO el
+    # chunking ni build_tree. Mismo patrón que DocumentTreeNode.summary:
+    #   summary IS NULL           -> pendiente o falló (ver summary_error)
+    #   summary_error IS NOT NULL -> último intento falló, con el motivo
+    summary = Column(Text)
+    summary_model = Column(String(128))              # qué modelo lo generó
+    summary_input_tokens = Column(Integer)           # tokens de entrada gastados
+    summary_output_tokens = Column(Integer)          # tokens de salida gastados
+    summary_error = Column(Text)                     # motivo de la última falla
 
     # # Estado de indexación: 'indexed' cuando TODOS sus chunks entraron a LightRAG.
     # index_status = Column(
