@@ -95,14 +95,20 @@ async def run_agent(
         logger.info("agente invocado con exito")
 
 
-        # 5. Percistir el state skill
-        skills = agent_response["skills"]
-        session.add(
-            user_id=user_id,
-            chat_id=chat_id,
-            skills=skills
-        )
-        
+        # 5. Percistir el state skill (upsert: actualizar si ya existía la fila,
+        #    insertar si es la primera vez de este user_id/chat_id).
+        new_skills = agent_response.get("skills")
+        if state_record is not None:
+            state_record.skills = new_skills
+        else:
+            session.add(
+                models.CareNovaStates(
+                    user_id=user_id,
+                    chat_id=chat_id,
+                    skills=new_skills,
+                )
+            )
+
 
         # 6. Persistir los mensajes nuevos generados durante este turno.
         #    Son todo lo que viene después del historial de entrada.
