@@ -14,6 +14,10 @@ NO chunkea: eso lo hace el comando aparte `chunk_document`. Tampoco resume el
 PdfInspector y Mineru son síncronos (y Mineru hace I/O de red), así que se
 ejecutan en un hilo con asyncio.to_thread para no bloquear el event loop.
 
+Al procesar el lote pendiente, los documentos van en paralelo con concurrencia
+acotada (asyncio.gather + Semaphore), así un OCR lento de Mineru no bloquea al
+resto de la cola.
+
 Uso:
     python3 -m src.services.data.Processing.process_document   # procesa los 'uploaded'
 """
@@ -30,6 +34,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.db import carenova_models as cm
 from src.db.session import AsyncSessionLocal
 from src.logging_config import get_logger
+from . import conf
 from ..Mineru.convert_pdf_cloud import convert_pdf_cloud
 from ..Minio.store_pdf import download_to_path, store_markdown
 from ..PdfInspector.convert_pdf import convert_pdf as inspector_convert
@@ -109,8 +114,31 @@ async def process_document(
         raise
 
 
+async def _process_one(doc_id, semaphore: asyncio.Semaphore) -> bool:
+    """Procesa un solo documento en su PROPIA sesión. Devuelve True si tuvo éxito.
+
+    Cada tarea abre su propia sesión: en SQLAlchemy async una sesión no se puede
+    compartir entre corutinas concurrentes. El semáforo envuelve TODO el trabajo
+    (sesión + conversión), así que hay como máximo `PROCESS_CONCURRENCY` sesiones
+    abiertas a la vez y no se agota el pool de conexiones (QueuePool).
+    """
+    async with semaphore:
+        async with AsyncSessionLocal() as session:
+            doc = await session.get(cm.SourceDocument, doc_id)
+            try:
+                await process_document(session, doc)
+                return True
+            except Exception:
+                return False  # ya se logueó dentro de process_document
+
+
 async def process_all_pending() -> None:
-    """Extrae los SourceDocument pendientes (`uploaded`) y reintenta los `failed`."""
+    """Extrae los SourceDocument pendientes (`uploaded`) y reintenta los `failed`.
+
+    Los documentos se procesan en paralelo con concurrencia acotada: un PDF que
+    necesita OCR (Mineru cloud, lento) ya no bloquea la cola, y los de solo texto
+    (PdfInspector, rápido) avanzan mientras aquel espera la respuesta de la API.
+    """
     async with AsyncSessionLocal() as session:
         result = await session.execute(
             select(cm.SourceDocument.id).where(
@@ -121,17 +149,18 @@ async def process_all_pending() -> None:
         )
         doc_ids = list(result.scalars().all())
 
-    logger.info(f"{len(doc_ids)} documento(s) por procesar.")
-    ok = fail = 0
-    for doc_id in doc_ids:
-        async with AsyncSessionLocal() as session:
-            doc = await session.get(cm.SourceDocument, doc_id)
-            try:
-                await process_document(session, doc)
-                ok += 1
-            except Exception:
-                fail += 1  # ya se logueó dentro de process_document
+    logger.info(
+        f"{len(doc_ids)} documento(s) por procesar "
+        f"(concurrencia={conf.PROCESS_CONCURRENCY})."
+    )
+    if not doc_ids:
+        return
 
+    semaphore = asyncio.Semaphore(conf.PROCESS_CONCURRENCY)
+    results = await asyncio.gather(*(_process_one(d, semaphore) for d in doc_ids))
+
+    ok = sum(results)
+    fail = len(results) - ok
     logger.info(f"Extracción terminada: {ok} ok, {fail} con error.")
 
 
