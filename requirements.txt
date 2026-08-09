@@ -19,6 +19,10 @@ langchain-google-genai
 langchain-openai
 
 
+# MCP langchain
+langchain-mcp-adapters
+
+
 # Apis
 uvicorn
 fastapi
